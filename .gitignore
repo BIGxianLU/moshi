@@ -1,0 +1,32 @@
+# 签名与秘密
+*.keystore
+*.jks
+*.p12
+*.pem
+.env
+.env.*
+secrets/
+local.properties
+
+# 构建与发行产物
+*.apk
+*.apks
+*.aab
+*.dex
+*.class
+*.jar
+android/out/
+build/
+.gradle/
+captures/
+
+# IDE / 系统
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 依赖与缓存
+node_modules/
+.cache/

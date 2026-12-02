@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 打包时用这份清单的对外名称与权限。
+     package 必须是 com.gaoshu.cards；android:label 必须是「默识」，不要写回「必背卡片」或「高数卡片」。
+     versionCode / versionName 在打包时写入（当前 60 / 4.5.18）。minSdk 21，targetSdk 34。只加 INTERNET。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:compileSdkVersion="35" android:compileSdkVersionCodename="15" package="com.gaoshu.cards" platformBuildVersionCode="35" platformBuildVersionName="15">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <application android:allowBackup="true" android:enableOnBackInvokedCallback="false" android:hardwareAccelerated="true" android:icon="@mipmap/ic_launcher" android:label="默识" android:resizeableActivity="true" android:supportsRtl="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false">
+        <activity android:configChanges="density|keyboardHidden|orientation|screenLayout|screenSize|uiMode" android:exported="true" android:launchMode="singleTop" android:name=".MainActivity" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

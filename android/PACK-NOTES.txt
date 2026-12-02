@@ -1,0 +1,23 @@
+打包注意：
+
+- 包名必须仍是 com.gaoshu.cards（升级链依赖它，不要改）
+- 桌面图标 / android:label 必须是「默识」
+- 清单以本目录 AndroidManifest.xml 为准
+- 只加 INTERNET；minSdk 21，targetSdk 34
+- 当前 versionCode 60，versionName 4.5.18
+- 使用本目录 compile.sh 编译出的 classes.dex（含 onShowFileChooser、ACTION_CREATE_DOCUMENT 与 GaoshuHost.saveText）
+- 保留 shouldInterceptRequest / __androidBack / WebSettings / onShowFileChooser
+- 不新申请存储权限
+- 请自备 debug / release keystore 并自行签名；不要把口令写进仓库或任何交付文件
+- 把仓库根目录的 www/ 打包进 APK 的 assets/www/（宿主按 assets/www/<path> 读取）
+- 清单引用了 @mipmap/ic_launcher。本仓库不含启动图标资源，打包前请自行提供启动图标
+
+版本摘记（交互行为请保持，不要回退）：
+
+4.5.15（versionCode 57）：记忆页放大改为全屏二维平面图（透明纸面、高度铺满、遗忘曲线加宽横轴、单指左右拖且不回弹）。不再用 3D 转向作为放大落点。宿主含 onShowFileChooser、GaoshuHost.saveText / ACTION_CREATE_DOCUMENT。
+
+4.5.16（versionCode 58）：放大态只留图（去掉大图标题/图例/读数与底层记忆页文字），底层与纸面做毛玻璃虚化（filter:blur + 半透明纸色雾面）。全屏平面与左右拖保持 4.5.15。
+
+4.5.17（versionCode 59）：放大/关闭加 420ms 从小图位置缩放到全屏的平面过渡（非 3D）；底层虚化降为 blur(3px)，雾面改为 rgba(242,238,229,0.10)。4.5.16 的只留图、关闭方式、左右拖保持。
+
+4.5.18（versionCode 60）：放大/关闭过渡由 420ms 改为 800ms，缓动改为 cubic-bezier(0.4, 0.0, 0.2, 1)；大图缩放、文字淡出、虚化同步变慢。交互与虚化强度不变。

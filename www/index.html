@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-skin="deepseek">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>默识</title>
+<meta name="theme-color" content="#f2eee5">
+<meta name="description" content="先想，点开看答案，左滑忘记、右滑记住。按模块背诵，离线可用。进度保存在本机。">
+<link rel="stylesheet" href="vendor/katex.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- 启动画面：安静的纸面，短时可跳过 -->
+<div class="boot" id="boot" aria-hidden="true">
+  <img class="boot-fig" id="bootCast" alt="" src="img/manga/stand.png" draggable="false" onerror="this.classList.add('cast-missing');this.removeAttribute('src');">
+  <div class="boot-foot">
+    <b>默识</b>
+    <small>先想，再看答案</small>
+    <i class="boot-track"><u id="bootFill"></u></i>
+  </div>
+</div>
+
+<div class="app-shell">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><span class="mark-plain">∑</span></div>
+      <div class="brand-text">
+        <h1>默识</h1>
+        <button class="brand-deck" id="brandDeckBtn" type="button" aria-label="切换卡堆">
+          <span id="brandSub">示例卡堆　12 张</span>
+          <i class="caret" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+    <button class="scope-pill" id="scopeBtn" type="button">
+      <span id="scopeLabel">全部模块</span><i class="caret" aria-hidden="true"></i>
+    </button>
+  </header>
+
+  <!-- ========== 一档：背 ========== -->
+  <main class="view active" id="view-study">
+
+    <div class="goalbar">
+      <div class="goal-row">
+        <span class="goal-now">今日　<b id="goalNow">0</b> / <em id="goalAll">30</em></span>
+        <span class="goal-sub" id="goalSub">还差 30 张</span>
+        <button class="undo-mini" id="undoBtn" type="button" title="撤销上一张" aria-label="撤销" disabled>撤销</button>
+      </div>
+      <div class="goal-track"><i id="progFill"></i></div>
+    </div>
+
+    <div class="deck-area" id="deckArea">
+      <div class="swipe-cue cue-left" id="cueLeft"><b>忘了</b><small>等会儿重考</small></div>
+      <div class="swipe-cue cue-right" id="cueRight"><b>记住</b><small>晚点再复习</small></div>
+      <div class="deck" id="deck"></div>
+      <div class="session-cover" id="sessionCover" hidden>
+        <img class="session-cover-cast" src="img/manga/stand.png" alt="" onerror="this.classList.add('cast-missing');this.removeAttribute('src');">
+        <div class="session-cover-copy">
+          <small id="coverKicker">今日</small>
+          <h2 id="coverTitle">开始今天的<br>背诵</h2>
+          <p id="coverDesc">目标 30 张<br>这一轮有 12 张</p>
+          <div class="cover-acts">
+            <button class="btn" id="startBtn" type="button">开始背</button>
+            <button class="due-all-link" id="dueAllBtn" type="button" hidden>今日待复习</button>
+          </div>
+        </div>
+      </div>
+      <div class="empty-state" id="emptyState" hidden>
+        <img class="empty-cast" src="img/manga/sit.png" alt="" onerror="this.classList.add('cast-missing');this.removeAttribute('src');">
+        <button class="empty-cast-btn" id="emptyCastBtn" type="button" hidden aria-label="听她再说一句"></button>
+        <div class="empty-copy">
+          <div class="empty-talk" id="emptyTalk" aria-live="polite">
+            <p class="empty-speech" id="emptySpeech" hidden>……背完了？辛苦了。</p>
+            <p class="empty-speech more" id="emptyMore" hidden></p>
+          </div>
+          <h2 id="emptyTitle">这一轮<br>背完了</h2>
+          <p id="emptyDesc">休息一下，或者<br>再练一轮不熟的。</p>
+          <div class="empty-actions">
+            <button class="btn primary" id="emptyAgain" type="button">再练一轮</button>
+            <button class="btn ghost" id="emptyWrong" type="button">只练忘记的</button>
+            <button class="btn ghost" id="emptySocratic" type="button">↗ 花之问</button>
+          </div>
+          <p class="empty-soc-note" id="emptySocNote" hidden>跨套复习时，花之问请先回到单套学习。</p>
+        </div>
+      </div>
+      <div class="empty-state" id="pauseState" hidden>
+        <img class="empty-cast" src="img/manga/sit-pause.png" alt="" onerror="this.classList.add('cast-missing');this.removeAttribute('src');">
+        <div class="empty-copy">
+          <h2 id="pauseTitle">继续今天的<br>背诵</h2>
+          <p id="pauseDesc">今日 0 / 30<br>这一轮还剩 0 张</p>
+          <div class="empty-actions">
+            <button class="btn primary" id="pauseContinue" type="button">继续</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 手势提示行：同时也是可点的兜底控件 -->
+    <div class="gesture-bar" id="gestureBar" data-face="front">
+      <button class="gc gc-bad" id="forgetBtn" type="button">忘了</button>
+      <button class="gc gc-mid" id="flipBtn" type="button">看答案</button>
+      <button class="gc gc-good" id="knowBtn" type="button">记住了</button>
+    </div>
+    <p class="tip-line" id="tipLine">点卡片翻面　左右滑判定</p>
+  </main>
+
+  <!-- ========== 二档：册（题库 + 速查） ========== -->
+  <main class="view" id="view-book">
+    <div class="seg seg-top" id="bookSeg">
+      <button type="button" data-book="library" class="active">题库</button>
+      <button type="button" data-book="guide" id="bookGuideBtn">速查</button>
+    </div>
+
+    <section class="book-pane" id="pane-library">
+      <div class="lib-tools">
+        <div class="search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.4 15.4 20 20"/></svg><input id="searchInput" type="search" placeholder="搜索题干或答案关键词" autocomplete="off"></div>
+        <div class="lib-chips">
+          <button class="mini-chip active" data-lib="all" type="button">全部</button>
+          <button class="mini-chip" data-lib="star" type="button">★ 重点</button>
+          <button class="mini-chip" data-lib="core" type="button">核心</button>
+          <button class="mini-chip" data-lib="wrong" type="button">忘记过</button>
+        </div>
+        <div class="lib-count" id="libCount"></div>
+      </div>
+      <div class="lib-list" id="libList"></div>
+    </section>
+
+    <section class="book-pane" id="pane-guide" hidden>
+      <div class="guide-scroll">
+        <p class="guide-note">这里是这套卡堆的目录与考前索引，不是知识点卡片，所以不会出现在背诵里。点条目下方的讲次可直接去背对应内容。</p>
+        <div class="section-title">背诵优先级 <span>先背哪些</span></div>
+        <div id="guidePriority"></div>
+        <div class="section-title">考前 10 分钟 · 一页速查 <span>9 条要点</span></div>
+        <div id="guideQuick"></div>
+        <p class="footnote">仅作阅读参考，不会进入背诵队列。</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========== 三档：我的（今日概况 + 设置） ========== -->
+  <main class="view" id="view-me">
+    <div class="me-scroll">
+
+      <section class="me-today" aria-label="今日概况">
+        <h2 class="me-kicker">今日概况</h2>
+        <div class="me-glance">
+          <div><b id="stToday">0</b><small>今日已练</small></div>
+          <div><b id="stDue">0</b><small>待复习</small></div>
+          <div><b id="stStreak">0</b><small>连续签到</small></div>
+        </div>
+        <ul class="me-decks" id="meDeckSplit" hidden></ul>
+        <button class="me-due-all" id="meDueAll" type="button" hidden>今日待复习</button>
+      </section>
+
+      <details class="fold" open>
+        <summary><span>卡堆</span><em>生成 · 导入 · 切换</em></summary>
+        <div class="fold-body">
+          <button class="set-link" id="decksBtn" type="button"><span>我的卡堆<small>切换卡堆</small></span><svg class="set-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+          <button class="set-link" id="genCardsBtn" type="button"><span>生成卡片<small>粘贴资料，按提示词生成</small></span><svg class="set-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+          <button class="set-link" id="importCardsBtn" type="button"><span>导入卡片<small>粘贴或选择已生成的 JSON</small></span><svg class="set-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        </div>
+      </details>
+
+      <details class="fold">
+        <summary><span>设置</span><em>外观 · 目标</em></summary>
+        <div class="fold-body">
+          <div class="set-row">
+            <span>主题</span>
+            <div class="seg seg-sm" id="themeSeg">
+              <button type="button" data-theme="light">浅色</button>
+              <button type="button" data-theme="dark">深色</button>
+              <button type="button" data-theme="auto">系统</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <span>字号</span>
+            <div class="seg seg-sm" id="fsSeg">
+              <button type="button" data-fs="0.9">小</button>
+              <button type="button" data-fs="1">中</button>
+              <button type="button" data-fs="1.15">大</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <span>出场顺序</span>
+            <div class="seg seg-sm" id="orderSeg">
+              <button type="button" data-order="seq">按讲次</button>
+              <button type="button" data-order="shuffle">随机</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <span>今日目标<small>每天想背多少张</small></span>
+            <div class="seg seg-sm" id="goalSeg">
+              <button type="button" data-goal="15">15</button>
+              <button type="button" data-goal="30">30</button>
+              <button type="button" data-goal="50">50</button>
+            </div>
+          </div>
+          <button class="set-link" id="bootBtn" type="button"><span>开场动画<small>再看一次开场</small></span><svg class="set-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        </div>
+      </details>
+
+      <details class="fold">
+        <summary><span>数据</span><em>备份 · 清空</em></summary>
+        <div class="fold-body">
+          <button class="set-link" id="exportBtn" type="button"><span>导出备份<small>保存到本机文件，不含接口密钥</small></span><svg class="set-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+          <button class="set-link" id="importBtn" type="button"><span>导入备份<small>会覆盖本机卡堆和进度，先确认再写</small></span><svg class="set-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+          <input id="importFile" type="file" accept="application/json,.json" hidden>
+          <button class="set-link" id="resetBtn" type="button"><span>清空学习进度<small>卡片内容不受影响</small></span><svg class="set-ico" style="color:var(--bad)" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        </div>
+      </details>
+
+      <p class="footnote" id="meFoot">进度保存在本机，不上传。自定义卡堆与内置卡堆的进度互不影响。</p>
+    </div>
+  </main>
+
+
+<!-- 记忆为独立底栏页。遗忘曲线/记忆持久度/学习情况沿用 v35 单应构图；日历正向排版。每次只显示一张。 -->
+<main class="view mem-page" id="view-memory">
+  <header class="mem-head">
+    <span class="mem-stats-slot">
+      <button type="button" class="mem-back" id="memStatsBack" hidden>返回</button>
+    </span>
+    <h2 id="memoryTitle">记忆</h2>
+    <span class="mem-stats-slot">
+      <button type="button" class="mem-stats-link" id="memStatsOpen">学习统计</button>
+    </span>
+  </header>
+  <section class="mem-stats" id="memoryStats" hidden aria-hidden="true">
+    <ul class="study-lines">
+      <li><span>间隔 ≥ 30 天<small id="statScopeMastered"></small></span><b id="statMastered">0</b></li>
+      <li><span>已学未到 30 天<small id="statScopeWeak"></small></span><b id="statWeak">0</b></li>
+      <li><span>今日记住<small id="statScopeKnow"></small></span><b id="stKnow">0</b></li>
+      <li><span>今日忘记<small id="statScopeForget"></small></span><b id="stForget">0</b></li>
+    </ul>
+    <p class="schedule-next" id="scheduleNext"></p>
+    <details class="fold study-fold">
+      <summary><span>复习间隔说明</span></summary>
+      <div class="fold-body">
+        <p class="schedule-note" id="scheduleNote">会了：10分钟、1天、3天、7天、30天、60天、120天、180天后再见。忘了：本轮隔几张重考，最多两次；仍忘就 10 分钟后再见，且不计入今日已背。</p>
+        <p class="schedule-note">卡片背面的「记忆强度」＝半衰期：隔这么久再遇到这张卡，你大约还能答对一半。它是模型估计；旁边的「本机 N 次记得 K 次」才是你自己的实测记录。</p>
+      </div>
+    </details>
+    <details class="fold study-fold">
+      <summary><span id="chapterStatTitle">各模块掌握度</span><em id="chapterStatTotal"></em></summary>
+      <div class="fold-body">
+        <div class="deck-master" id="deckMasterTable" hidden></div>
+        <h3 class="deck-mod-kicker" id="chapterStatKicker" hidden></h3>
+        <div class="chapter-stats" id="chapterStats"></div>
+      </div>
+    </details>
+  </section>
+  <div class="mem-seg" id="memorySeg" role="tablist" aria-label="选择一张图">
+    <button type="button" role="tab" data-viz-tab="forget" class="active" aria-selected="true">遗忘曲线</button>
+    <button type="button" role="tab" data-viz-tab="stage" aria-selected="false">记忆持久度</button>
+    <button type="button" role="tab" data-viz-tab="week" aria-selected="false">学习情况</button>
+    <button type="button" role="tab" data-viz-tab="cal" aria-selected="false">打卡日历</button>
+  </div>
+  <div class="mem-body" id="memoryBody">
+    <div class="mem-stage" id="memoryStage">
+    <div class="mem-scene" id="memoryScene">
+      <div class="mem-group" id="memoryGroup">
+      <div class="mem-buddy-stack" id="memoryBuddyStack">
+      <div class="mem-buddy-body" id="memoryBuddyBody">
+      <img class="mem-buddy" id="memoryBuddy" src="img/manga/sit-step-full.png" alt="" aria-hidden="true" draggable="false" onerror="this.classList.add('cast-missing');this.removeAttribute('src');">
+      <img class="mem-buddy mem-buddy-gaze" id="memoryBuddyGaze" src="img/manga/sit-step-full-gaze.png" alt="" aria-hidden="true" draggable="false" onerror="this.classList.add('cast-missing');this.removeAttribute('src');">
+      </div>
+      <div class="mem-buddy-face" id="memoryBuddyFace" aria-hidden="true">
+      <img class="mem-buddy" id="memoryBuddyFaceBase" src="img/manga/sit-step-full.png" alt="" aria-hidden="true" draggable="false" onerror="this.classList.add('cast-missing');this.removeAttribute('src');">
+      <img class="mem-buddy mem-buddy-gaze" id="memoryBuddyFaceGaze" src="img/manga/sit-step-full-gaze.png" alt="" aria-hidden="true" draggable="false" onerror="this.classList.add('cast-missing');this.removeAttribute('src');">
+      </div>
+      </div>
+      <div class="mem-holo" id="memoryHolo" role="button" tabindex="0" aria-label="查看图表大图">
+        <div class="mem-holo-sway" id="memoryHoloSway">
+        <div class="viz-block" id="vizBlock">
+          <div class="viz-panel is-on" id="vizPanel-forget">
+            <div class="viz-frame" id="vizForget"></div>
+            <div class="viz-detail" id="vizDetail-forget"></div>
+          </div>
+          <div class="viz-panel" id="vizPanel-stage" aria-hidden="true">
+            <div class="viz-frame" id="vizStages"></div>
+            <div class="viz-detail" id="vizDetail-stage"></div>
+          </div>
+          <div class="viz-panel" id="vizPanel-week" aria-hidden="true">
+            <div class="viz-frame" id="vizWeek"></div>
+            <div class="viz-detail" id="vizDetail-week"></div>
+          </div>
+        </div>
+        </div>
+      </div>
+      </div>
+    </div>
+    <div class="mem-cal" id="memoryCal" aria-hidden="true">
+      <div class="cal-nav">
+        <button type="button" class="cal-nav-btn" id="calPrev" aria-label="上个月">‹</button>
+        <h3 class="cal-title" id="calTitle">—</h3>
+        <button type="button" class="cal-nav-btn" id="calNext" aria-label="下个月">›</button>
+        <button type="button" class="cal-today-btn" id="calToday">今天</button>
+      </div>
+      <div class="cal-grid" id="calGrid" aria-label="打卡月历"></div>
+      <p class="cal-summary" id="calSummary"></p>
+      <p class="cal-readout" id="calReadout" aria-live="polite"></p>
+    </div>
+    </div>
+    <div class="mem-note" id="memoryNote">
+      <div class="mem-note-pane is-on" id="note-forget">
+        <strong id="vizForgetTitle">遗忘曲线</strong>
+        <p class="viz-legend"><span class="leg-ref">绿色实线</span> 艾宾浩斯参考（节省量）　<span class="leg-mine">红色虚线 / 圆点</span> 我的自报</p>
+        <p class="viz-readout" id="vizForgetReadout" aria-live="polite"></p>
+      </div>
+      <div class="mem-note-pane" id="note-stage" aria-hidden="true">
+        <strong id="vizStageTitle">记忆持久度</strong>
+        <p class="viz-readout" id="vizStageReadout" aria-live="polite"></p>
+      </div>
+      <div class="mem-note-pane" id="note-week" aria-hidden="true">
+        <strong id="vizWeekTitle">学习情况</strong>
+        <p class="viz-readout" id="vizWeekReadout" aria-live="polite"></p>
+      </div>
+      <div class="mem-note-pane" id="note-cal" aria-hidden="true">
+        <strong>打卡日历</strong>
+        <p class="viz-readout" id="vizCalNote">按全部卡堆今日已练是否达到每日目标来标记。周一开头，缺日不补，未来不能打卡。日期按本机当地日历（与打卡日志同一规则）。</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+  <section class="gloss-page" id="glossaryPage" hidden aria-hidden="true">
+    <div class="gloss-head">
+      <button type="button" class="gloss-back" id="glossaryBack">返回</button>
+      <h1 id="glossaryTitle">名词解释</h1>
+    </div>
+    <div class="gloss-scroll" id="glossaryBody"></div>
+  </section>
+
+  <section class="gloss-page decks-page" id="decksPage" hidden aria-hidden="true">
+    <div class="gloss-head">
+      <button type="button" class="gloss-back" id="decksBack">返回</button>
+      <h1 id="decksTitle">我的卡堆</h1>
+    </div>
+    <p class="deck-status-top" id="decksStatus" role="status"></p>
+    <div class="gloss-scroll" id="decksBody"></div>
+  </section>
+
+  <section class="break-page" id="breakPage" hidden aria-hidden="true">
+    <img class="break-cast" src="img/manga/stand-break.png" alt="" draggable="false" onerror="this.classList.add('cast-missing');this.removeAttribute('src');">
+    <div class="break-copy">
+      <p class="break-speech" id="breakSpeech">……昨天没来。今天重新开始吧。</p>
+      <button class="btn solid" type="button" id="breakStart">开始今天</button>
+    </div>
+  </section>
+
+  <nav class="tabbar">
+    <button class="tab active" data-tab="study" type="button"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="6.5" width="13" height="13.5" rx="2.4"/><path d="M8 4h9A2.5 2.5 0 0 1 19.5 6.5V17"/></svg></i><span>今日</span></button>
+    <button class="tab" data-tab="book" type="button"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3.5" width="15" height="17" rx="2.4"/><path d="M8.2 8.5h7.6M8.2 12.5h7.6M8.2 16.5h4.8"/></svg></i><span>目录</span></button>
+    <button class="tab" data-tab="memory" type="button"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17.5c3.2-1 5.6-6.8 14-9"/><path d="M5 6.5h14v11H5z"/></svg></i><span>记忆</span></button>
+    <button class="tab" data-tab="me" type="button"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5V12l6.1 4.2"/></svg></i><span>我的</span></button>
+  </nav>
+  <div class="mem-turn-layer" id="memTurnLayer" hidden aria-hidden="true">
+    <div class="mem-turn-legend" id="memTurnLegend" aria-hidden="true"></div>
+    <div class="mem-turn-readout" id="memTurnReadout" aria-live="polite"></div>
+  </div>
+</div>
+
+<div class="mem-chart-view" id="memChartView" hidden aria-hidden="true">
+  <div class="mem-chart-view-mask" id="memChartViewMask" aria-hidden="true"></div>
+  <button type="button" class="mem-chart-view-back" id="memChartViewBack" aria-label="返回">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M15 5L8 12l7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <div class="mem-chart-view-sheet" role="dialog" aria-modal="true" aria-label="图表">
+    <h2 id="memChartViewTitle" hidden>遗忘曲线</h2>
+    <div class="mem-chart-view-body">
+      <div class="mem-chart-view-stage" id="memChartViewStage">
+        <div class="mem-chart-y" id="memChartViewY" hidden></div>
+        <div class="mem-chart-scroller" id="memChartViewScroller">
+          <div class="mem-chart-view-frame" id="memChartViewFrame"></div>
+        </div>
+      </div>
+      <div class="mem-chart-view-foot" id="memChartViewFoot" hidden>
+        <p class="mem-chart-view-legend" id="memChartViewLegend"></p>
+        <p class="mem-chart-view-caption" id="memChartViewCaption" hidden></p>
+        <p class="mem-chart-view-readout" id="memChartViewReadout" hidden></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 苏格拉底式追问：独立全屏层，不写入背诵进度 -->
+<div class="soc-view" id="socView" hidden aria-hidden="true">
+  <header class="soc-head">
+    <button class="soc-back" id="socBack" type="button" aria-label="返回">←</button>
+    <div class="soc-head-text">
+      <h2>花之问</h2>
+      <p id="socSub">第 1 / 1 张</p>
+    </div>
+    <button class="soc-cfgbtn" id="socCfgBtn" type="button" aria-label="AI 接口设置">⚙</button>
+    <button class="soc-next" id="socNext" type="button">换一张</button>
+  </header>
+  <div class="soc-scroll" id="socScroll">
+    <div class="soc-thread" id="socThread"></div>
+  </div>
+  <div class="soc-compose">
+    <div class="soc-input-row">
+      <textarea id="socInput" rows="1" placeholder="写下你的回答，她接着问你…" aria-label="你的回答"></textarea>
+      <button class="soc-send" id="socSend" type="button">发送</button>
+    </div>
+    <div class="soc-tools">
+      <button class="soc-tool" id="socHint" type="button">给点提示</button>
+      <button class="soc-tool" id="socStop" type="button" hidden>停止</button>
+    </div>
+    <p class="soc-foot" id="socFoot">先想，再写。她会先听你说，再说明对错。</p>
+  </div>
+</div>
+
+  <!-- AI 接口设置：用户自带 Key，只存本机 -->
+  <div class="soc-cfg" id="socCfg" hidden aria-hidden="true">
+    <div class="soc-cfg-box" role="dialog" aria-modal="true" aria-labelledby="socCfgTitle">
+      <div class="soc-cfg-head">
+        <h3 id="socCfgTitle">AI 接口设置</h3>
+        <button class="soc-cfg-x" id="socCfgClose" type="button" aria-label="关闭">✕</button>
+      </div>
+      <p class="soc-cfg-tip">用你自己的大模型 API Key。密钥只保存在这台设备上，不会上传到别处。</p>
+      <span class="soc-cfg-lb">服务商</span>
+      <div class="soc-cfg-prov" id="socProviders">
+        <button type="button" data-p="deepseek">DeepSeek</button>
+        <button type="button" data-p="qwen">通义千问</button>
+        <button type="button" data-p="kimi">Kimi</button>
+        <button type="button" data-p="custom">自定义</button>
+      </div>
+      <label class="soc-cfg-lb" for="socBase">接口地址（OpenAI 兼容根地址）</label>
+      <input class="soc-cfg-in" id="socBase" type="text" spellcheck="false" placeholder="https://api.deepseek.com" autocomplete="off">
+      <label class="soc-cfg-lb" for="socModel">模型名</label>
+      <input class="soc-cfg-in" id="socModel" type="text" spellcheck="false" placeholder="deepseek-chat" autocomplete="off">
+      <label class="soc-cfg-lb" for="socKey">API Key</label>
+      <input class="soc-cfg-in" id="socKey" type="password" placeholder="sk-…" autocomplete="off">
+      <p class="soc-cfg-msg" id="socCfgMsg" role="status"></p>
+      <div class="soc-cfg-acts">
+        <button class="soc-cfg-bt" id="socCfgTest" type="button">测试连接</button>
+        <button class="soc-cfg-bt primary" id="socCfgSave" type="button">保存</button>
+      </div>
+    </div>
+  </div>
+
+<!-- 抽屉 -->
+<div class="sheet-mask" id="sheetMask" hidden></div>
+<section class="sheet" id="sheet" hidden>
+  <div class="sheet-handle"></div>
+  <div class="sheet-head"><h2 id="sheetTitle">背什么</h2><button class="icon-btn" id="sheetClose" type="button">✕</button></div>
+  <div class="sheet-body" id="sheetBody"></div>
+</section>
+
+<div class="toast" id="toast" role="status"></div>
+
+<div class="confirm-mask" id="confirmMask" hidden>
+  <div class="confirm-box" id="confirmBox" role="dialog" aria-modal="true" aria-labelledby="confirmMsg">
+    <p id="confirmMsg"></p>
+    <div class="confirm-actions">
+      <button type="button" class="btn ghost" id="confirmNo">取消</button>
+      <button type="button" class="btn primary" id="confirmYes">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="confirm-mask" id="importMask" hidden>
+  <div class="confirm-box import-box" id="importBox" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+    <p id="importTitle">导入备份</p>
+    <p class="import-lead">把导出的备份粘贴到下面，或选择 JSON 文件。完整备份会覆盖本机现有卡堆和进度，导入前还会再问一次。</p>
+    <textarea id="importText" rows="7" placeholder="在此粘贴 JSON 备份" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+    <div class="confirm-actions">
+      <button type="button" class="btn ghost" id="importPick">选择文件</button>
+      <button type="button" class="btn ghost" id="importCancel">取消</button>
+      <button type="button" class="btn primary" id="importYes">导入</button>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/katex.js"></script>
+<script src="data.js"></script>
+<script src="socratic.js"></script>
+<script src="session-goal.js"></script>
+<script src="checkin.js"></script>
+<script src="reviews.js"></script>
+<script src="memmodel.js"></script>
+<script src="schedule.js"></script>
+<script src="stats-viz.js"></script>
+<script src="stats-detail.js"></script>
+<script src="glossary.js"></script>
+<script src="decks.js"></script>
+<script src="deck-stats.js"></script>
+<script src="backup.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
